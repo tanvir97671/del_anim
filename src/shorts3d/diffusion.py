@@ -6,49 +6,40 @@ import json
 import subprocess
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 
-from .depth import cover_image
+from .images import cover_image
 from .media import image_path, probe_duration, require_binary
 
 
-class StableVideoGenerator:
-    """Generate short portrait clips with Stable Video Diffusion XT."""
+class ContinuousBridgeGenerator:
+    """Generate endpoint-conditioned LTX bridges between sequential keyframes."""
 
     def __init__(self, config: dict):
         self.config = config
         self.settings = config["diffusion"]
         self.root = Path(config["_root"])
-        self.cache_dir = self.root / "cache" / "diffusion"
+        self.cache_dir = self.root / "cache" / "diffusion_bridges"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.pipe = None
-        self.device = "cuda"
 
     def _load(self) -> None:
         if self.pipe is not None:
             return
         import torch
-        from diffusers import StableVideoDiffusionPipeline
+        from diffusers import LTXConditionPipeline
 
         if not torch.cuda.is_available():
-            raise RuntimeError("Stable Video Diffusion requires the attached NVIDIA L4")
-        print(f"Loading diffusion model: {self.settings['model']}")
-        try:
-            self.pipe = StableVideoDiffusionPipeline.from_pretrained(
-                self.settings["model"],
-                torch_dtype=torch.float16,
-                variant="fp16",
-            )
-        except OSError:
-            self.pipe = StableVideoDiffusionPipeline.from_pretrained(
-                self.settings["model"],
-                torch_dtype=torch.float16,
-            )
-        self.pipe.unet.enable_forward_chunking()
+            raise RuntimeError("LTX bridge diffusion requires the attached NVIDIA L4")
+        print(f"Loading endpoint-conditioned model: {self.settings['model']}")
+        self.pipe = LTXConditionPipeline.from_pretrained(
+            self.settings["model"],
+            torch_dtype=torch.bfloat16,
+        )
         if bool(self.settings.get("use_cpu_offload", False)):
             self.pipe.enable_model_cpu_offload()
-            self.device = "cpu"
         else:
             self.pipe.to("cuda")
 
@@ -67,64 +58,97 @@ class StableVideoGenerator:
 
     def generate_all(self) -> list[Path]:
         clips: list[Path] = []
+        scenes = self.config["scenes"]
         try:
-            for index, scene in enumerate(self.config["scenes"], start=1):
-                clips.append(self.generate_scene(index, scene))
+            for index, scene in enumerate(scenes):
+                next_scene = scenes[(index + 1) % len(scenes)]
+                clips.append(self.generate_bridge(index + 1, scene, next_scene))
         finally:
             self.close()
         return clips
 
-    def generate_scene(self, index: int, scene: dict) -> Path:
-        source = image_path(self.root, scene["image"])
-        clip = self._clip_path(index, source, scene)
+    def generate_bridge(self, index: int, scene: dict, next_scene: dict) -> Path:
+        start_path = image_path(self.root, scene["image"])
+        end_path = image_path(self.root, next_scene["image"])
+        clip = self._clip_path(index, start_path, end_path, scene)
         if self._valid_clip(clip):
-            print(f"Diffusion {index:02d}/15: reuse {clip.name}")
+            print(f"Bridge {index:02d}/15: reuse {clip.name}")
             return clip
 
         self._load()
         import torch
+        from diffusers.pipelines.ltx.pipeline_ltx_condition import LTXVideoCondition
 
         width = int(self.settings["width"])
         height = int(self.settings["height"])
-        rgb = cover_image(source, width, height, overscan=1.0)
-        conditioning = Image.fromarray(rgb)
-        scene_settings = scene.get("diffusion", {})
+        start_rgb = cover_image(start_path, width, height, overscan=1.0)
+        end_rgb = cover_image(end_path, width, height, overscan=1.0)
+        start_image = Image.fromarray(start_rgb)
+        end_image = Image.fromarray(end_rgb)
+        num_frames = int(self.settings["num_frames"])
+        strength = float(self.settings.get("endpoint_strength", 1.0))
+        conditions = [
+            LTXVideoCondition(image=start_image, frame_index=0, strength=strength),
+            LTXVideoCondition(image=end_image, frame_index=num_frames - 1, strength=strength),
+        ]
         seed = int(self.config["project"]["seed"]) + index * 1009
-        generator_device = "cpu" if self.device == "cpu" else "cuda"
-        generator = torch.Generator(device=generator_device).manual_seed(seed)
+        generator = torch.Generator(device="cpu").manual_seed(seed)
         print(
-            f"Diffusion {index:02d}/15: motion={scene_settings.get('motion_bucket_id', 150)}, "
+            f"Bridge {index:02d}/15: {start_path.name} -> {end_path.name}, "
             f"steps={self.settings['num_inference_steps']}"
         )
         with torch.inference_mode():
             result = self.pipe(
-                image=conditioning,
+                conditions=conditions,
+                prompt=scene["video_prompt"],
+                negative_prompt=self.settings["negative_prompt"],
                 height=height,
                 width=width,
-                num_frames=int(self.settings["num_frames"]),
+                num_frames=num_frames,
+                frame_rate=int(self.settings.get("model_frame_rate", 30)),
                 num_inference_steps=int(self.settings["num_inference_steps"]),
-                min_guidance_scale=float(self.settings["min_guidance_scale"]),
-                max_guidance_scale=float(self.settings["max_guidance_scale"]),
-                fps=int(self.settings.get("conditioning_fps", 7)),
-                motion_bucket_id=int(scene_settings.get("motion_bucket_id", 150)),
-                noise_aug_strength=float(scene_settings.get("noise_aug_strength", 0.035)),
-                decode_chunk_size=int(self.settings["decode_chunk_size"]),
+                guidance_scale=float(self.settings["guidance_scale"]),
+                image_cond_noise_scale=float(self.settings["image_cond_noise_scale"]),
                 generator=generator,
             )
         frames = [np.asarray(frame.convert("RGB")) for frame in result.frames[0]]
+        frames = self._lock_endpoints(frames, start_rgb, end_rgb)
         self._encode_clip(frames, clip)
         del frames, result
         torch.cuda.empty_cache()
         return clip
 
-    def _clip_path(self, index: int, source: Path, scene: dict) -> Path:
+    @staticmethod
+    def _lock_endpoints(
+        frames: list[np.ndarray],
+        start: np.ndarray,
+        end: np.ndarray,
+        feather: int = 4,
+    ) -> list[np.ndarray]:
+        """Force identical shared endpoints while feathering away diffusion drift."""
+        if len(frames) < feather * 2:
+            raise ValueError("Bridge contains too few frames for endpoint locking")
+        output = [np.ascontiguousarray(frame) for frame in frames]
+        for offset in range(feather):
+            anchor_weight = 1.0 - offset / feather
+            output[offset] = cv2.addWeighted(
+                start, anchor_weight, output[offset], 1.0 - anchor_weight, 0.0
+            )
+            reverse = len(output) - 1 - offset
+            output[reverse] = cv2.addWeighted(
+                end, anchor_weight, output[reverse], 1.0 - anchor_weight, 0.0
+            )
+        output[0] = start.copy()
+        output[-1] = end.copy()
+        return output
+
+    def _clip_path(self, index: int, start: Path, end: Path, scene: dict) -> Path:
         payload = {
-            "source": source.name,
-            "mtime": source.stat().st_mtime_ns,
-            "size": source.stat().st_size,
+            "start": [start.name, start.stat().st_size, start.stat().st_mtime_ns],
+            "end": [end.name, end.stat().st_size, end.stat().st_mtime_ns],
             "model": self.settings["model"],
             "settings": self.settings,
-            "scene": scene.get("diffusion", {}),
+            "prompt": scene["video_prompt"],
             "seed": int(self.config["project"]["seed"]) + index * 1009,
         }
         digest = hashlib.sha256(
@@ -168,7 +192,9 @@ class StableVideoGenerator:
             "-preset",
             "fast",
             "-crf",
-            "16",
+            "10",
+            "-g",
+            "1",
             "-pix_fmt",
             "yuv420p",
             "-movflags",
@@ -177,11 +203,11 @@ class StableVideoGenerator:
         ]
         process = subprocess.Popen(command, stdin=subprocess.PIPE)
         if process.stdin is None:
-            raise RuntimeError("Could not open FFmpeg diffusion clip pipe")
+            raise RuntimeError("Could not open FFmpeg bridge clip pipe")
         try:
             for frame in frames:
                 process.stdin.write(np.ascontiguousarray(frame).tobytes())
         finally:
             process.stdin.close()
         if process.wait():
-            raise RuntimeError(f"Could not encode diffusion clip: {output}")
+            raise RuntimeError(f"Could not encode bridge clip: {output}")

@@ -1,6 +1,6 @@
 # Mystery Shorts 3D
 
-This repository turns 15 sequential portrait images into an original 30-second, 1080x1920 science short. It runs **Stable Video Diffusion XT on every image**, using scene-specific motion conditioning so water, vapor, reflections, dust, people, and geothermal effects develop real temporal motion instead of a slideshow or simple camera pan. It is configured for an NVIDIA L4 and caches every completed diffusion shot to protect the runtime budget.
+This repository turns 15 sequential portrait keyframes into one continuous 30-second, 1080x1920 science animation. It uses the official **LTX-Video 2B endpoint-conditioning pipeline** on an NVIDIA L4. Every two-second bridge starts on image N and is forced to end on image N+1; the next bridge begins on those identical keyframe pixels. The last image bridges back to image 1, producing an uninterrupted loop without crossfades, wipes, flashes, or scene-transition effects.
 
 The included episode is **The Cave That Shouldn't Exist**, about the Cave of Crystals beneath Naica, Mexico. The writing uses a fast hook, escalating explanation, a reveal, and an unresolved loop. It does not imitate any creator's exact wording, voice, or branding.
 
@@ -9,9 +9,9 @@ The included episode is **The Cave That Shouldn't Exist**, about the Cave of Cry
 - Exact duration: 30.00 seconds
 - Exact canvas: 1080x1920, 9:16 portrait
 - Frame rate: 30 fps, 900 frames
-- 15 diffusion-generated video scenes, two seconds each
-- Scene-specific motion buckets and noise conditioning for varied dynamics
-- Transitions choreographed inside the fixed timeline
+- 15 endpoint-conditioned diffusion bridges, two seconds each
+- Detailed per-bridge prompts for coherent camera and physical motion
+- Pixel-locked shared keyframes and direct concatenation with no transition effects
 - Scene-locked neural narration and original procedural sound design
 - Burned-in high-contrast captions plus a separate SRT file
 - H.264 NVENC video and AAC audio, normalized to -14 LUFS
@@ -30,6 +30,8 @@ assets/images/15.png
 ```
 
 Use PNG where possible. JPG, JPEG, and WebP are also accepted if the two-digit basename is unchanged. The prompts intentionally match circles, diagonals, waterlines, and crystal edges between adjacent shots; do not casually reorder them.
+
+The original photoreal keyframes used by the first render contain inconsistent human faces, changing crystal layouts, and abrupt lens/scale changes. Endpoint conditioning can make their boundaries continuous, but it cannot make baked-in artifacts look professionally modeled. For the cleaner educational 3D result, regenerate all 15 images with the revised continuity lock in `PROMPTS.md`, especially the opaque-visor researcher. Reusing the old images is supported but will preserve some of their synthetic appearance.
 
 ## Step 2: Upload the project to Lightning AI
 
@@ -66,17 +68,17 @@ edge-tts --list-voices | grep 'en-US'
 1. Synthesize and time-fit 15 narration lines.
 2. Generate a copyright-safe ambient bed, impacts, whooshes, and chimes.
 3. Validate all input images.
-4. Generate and cache 15 two-second SVD-XT clips on the L4.
-5. Resample the 25-frame clips to a smooth 30 fps timeline.
-6. Apply boundary-matched transitions, particles, captions, and 1080x1920 finishing.
+4. Generate and cache 15 start/end-conditioned LTX bridges on the L4.
+5. Lock each bridge's first and last frames to the shared Gemini keyframes.
+6. Resample the 57-frame bridges and directly concatenate them at 30 fps.
 7. Encode with the L4's H.264 NVENC hardware encoder.
 8. Mix and loudness-normalize the final audio.
 
-The first run downloads the SVD-XT model and is the expensive run. Individual clips remain in `cache/diffusion/`; rerunning after a failure reuses every clip whose source image and motion settings are unchanged. `shorts3d resume` also reuses valid narration, ambience, and signed final-stage renders. Stop the GPU as soon as the final verification commands pass.
+The first run downloads LTX-Video 0.9.5 and is the expensive run. Individual bridges remain in `cache/diffusion_bridges/`; rerunning after a failure reuses every bridge whose two keyframes, prompt, and model settings are unchanged. `shorts3d resume` also reuses valid narration, ambience, and signed final-stage renders. Stop the GPU as soon as the final verification commands pass.
 
 ## Step 6: Inspect before publishing
 
-Download and watch `output/cave_of_crystals_short.mp4` with sound. Check every cut for broken AI anatomy, warped text-like artifacts, unreadable captions, narration rushed beyond comprehension, or a transition that hides the scientific subject.
+Download and watch `output/cave_of_crystals_short.mp4` with sound. Check bridge interiors for geometry morphing, broken anatomy, camera jumps, unreadable captions, or rushed narration. Shared keyframe boundaries should have no visual cut.
 
 Recommended upload copy:
 
@@ -141,15 +143,16 @@ bash scripts/lightning.sh --render
 
 **CUDA reports false:** Recreate the Studio with an L4 or install the matching CUDA PyTorch build from the official PyTorch selector. Do not guess a CUDA wheel version.
 
-**CUDA out of memory while loading SVD-XT:** Set `diffusion.use_cpu_offload: true` in `project.yaml`, then run `shorts3d resume`. This is slower but stays within the L4's memory. Completed scene clips remain cached.
+**CUDA out of memory while loading LTX-Video:** Set `diffusion.use_cpu_offload: true` in `project.yaml`, then run `shorts3d resume`. This is slower but stays within the L4's memory. Completed bridges remain cached.
 
-**Motion is too chaotic in one scene:** Lower only that scene's `motion_bucket_id` by 20-40 and keep `noise_aug_strength` at or below `0.04`. This invalidates and regenerates only that scene.
+**Motion is too chaotic in one bridge:** Simplify only that scene's `video_prompt`, emphasizing one camera move and rigid geometry. This invalidates and regenerates only that bridge.
 
 **Narration service is unreachable:** Run `shorts3d sound` and `shorts3d render`, record the 15 lines from `project.yaml` externally, place an exact 30-second mono/stereo WAV at `assets/audio/narration.wav`, then run `shorts3d assemble`.
 
 **A camera move bends a face:** Reduce that scene's `motion.x`, `motion.y`, and `motion.zoom` in `project.yaml`, then rerun `shorts3d render` and `shorts3d assemble`.
 
 **A prompt creates labels:** Regenerate it. AI-rendered text should never be used; captions are added by this repository.
+"# del_anim" 
 "# del_anim" 
 "# del_anim" 
 "# del_anim" 

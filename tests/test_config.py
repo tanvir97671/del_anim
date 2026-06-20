@@ -5,8 +5,8 @@ import numpy as np
 
 from shorts3d.cli import media_ready
 from shorts3d.config import get_timeline, load_config
-from shorts3d.motion import smoothstep, transition_frame
-from shorts3d.pipeline import _sample_clip
+from shorts3d.diffusion import ContinuousBridgeGenerator
+from shorts3d.pipeline import _sample_clip, _validate_bridge_chain
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ def test_timeline_is_exactly_thirty_seconds() -> None:
     assert timeline.total_frames == 900
     assert timeline.duration == 30.0
     assert (timeline.width, timeline.height) == (1080, 1920)
-    assert config["render"]["backend"] == "diffusion_svd"
+    assert config["render"]["backend"] == "diffusion_ltx_bridge"
     assert config["diffusion"]["num_frames"] / config["diffusion"]["source_fps"] == 2.0
 
 
@@ -29,23 +29,20 @@ def test_story_has_fifteen_unique_images() -> None:
     assert len(set(images)) == 15
 
 
-def test_transition_easing_endpoints() -> None:
-    assert smoothstep(0.0) == 0.0
-    assert smoothstep(1.0) == 1.0
-    assert 0.0 < smoothstep(0.25) < smoothstep(0.75) < 1.0
-
-
-def test_dissolve_preserves_transition_endpoints() -> None:
-    black = np.zeros((8, 8, 3), dtype=np.uint8)
-    white = np.full((8, 8, 3), 255, dtype=np.uint8)
-    np.testing.assert_array_equal(transition_frame(black, white, 0.0, "dissolve"), black)
-    np.testing.assert_array_equal(transition_frame(black, white, 1.0, "dissolve"), white)
+def test_bridge_locks_shared_keyframe_pixels() -> None:
+    start = np.zeros((8, 8, 3), dtype=np.uint8)
+    end = np.full((8, 8, 3), 200, dtype=np.uint8)
+    generated = [np.full((8, 8, 3), 100, dtype=np.uint8) for _ in range(9)]
+    locked = ContinuousBridgeGenerator._lock_endpoints(generated, start, end)
+    np.testing.assert_array_equal(locked[0], start)
+    np.testing.assert_array_equal(locked[-1], end)
 
 
 def test_lightning_dependencies_do_not_select_numpy_two() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     dependencies = pyproject["project"]["dependencies"]
-    assert "diffusers>=0.32,<0.36" in dependencies
+    assert "diffusers==0.35.2" in dependencies
+    assert "sentencepiece>=0.2,<1" in dependencies
     assert "numpy==1.26.4; python_version < '3.13'" in dependencies
     assert "opencv-python-headless==4.10.0.84" in dependencies
     assert "urllib3>=1.26,<=2.5.0" in dependencies
@@ -62,3 +59,9 @@ def test_diffusion_temporal_sampling_preserves_endpoints() -> None:
     np.testing.assert_array_equal(_sample_clip([first, last], 0.0), first)
     np.testing.assert_array_equal(_sample_clip([first, last], 1.0), last)
     np.testing.assert_array_equal(_sample_clip([first, last], 0.5), np.full_like(first, 100))
+
+
+def test_bridge_chain_accepts_shared_endpoints() -> None:
+    black = np.zeros((4, 4, 3), dtype=np.uint8)
+    white = np.full((4, 4, 3), 255, dtype=np.uint8)
+    _validate_bridge_chain([[black, white], [white, black]], threshold=0.0)

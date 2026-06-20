@@ -2,7 +2,7 @@
 
 ## How to use the prompts
 
-Generate **one image at a time** in order. Use Gemini's highest-quality image mode and set the aspect ratio to **9:16 portrait**. Export PNG when possible. For scenes 02-15, attach the immediately previous image as a reference and add: **"Preserve the same visual world, color science, crystal geometry, and recurring researcher design from the reference. Do not reproduce the previous camera angle."**
+Generate **one image at a time** in order. Use Gemini's highest-quality image-editing mode and set the aspect ratio to **9:16 portrait**. Export PNG when possible. Scene 01 establishes the world. For scenes 02-15, attach both scene 01 as the permanent style/world reference and the immediately previous image as the spatial reference. Ask Gemini to **edit/advance the previous frame**, not create an unrelated new composition. Preserve recognizable geometry at the handoff edge and move the virtual camera along the direction stated in the prompt.
 
 Every prompt below deliberately leaves the center-lower caption area readable and carries a shape or direction into the following shot. Do not ask Gemini to render captions; the pipeline adds accurate text later.
 
@@ -10,7 +10,7 @@ Every prompt below deliberately leaves the center-lower caption area readable an
 
 Paste this paragraph at the beginning of every prompt:
 
-> Original premium scientific 3D documentary frame, physically plausible materials and lighting, mysterious but credible, cinematic photoreal CGI, enormous translucent selenite crystals with correct prismatic geometry, deep teal shadows and restrained amber geothermal light, volumetric humidity, fine atmospheric particles, high micro-detail, clear movable elements such as vapor, dust, liquid, reflections, fabric, bubbles, or a human gesture appropriate to the scene, strong foreground/midground/background separation for diffusion video motion, vertical 9:16 composition, 2160x3840 if supported, important subject inside the central 80 percent safe area, cleaner darker area across the lower third for captions, no text, no letters, no numbers, no labels, no logo, no watermark, no border, no gore, no fantasy magic, no extra limbs. Recurring researcher: one adult field scientist in a white reflective cooling suit, compact silver backpack, clear full-face helmet, tiny amber chest lamp; preserve this exact design whenever the researcher appears.
+> Premium stylized educational 3D animation frame, original visual identity, physically based materials, deliberate studio-quality modeling, clean rigid geometry, mysterious but scientifically credible, simplified forms rather than fake photorealism, enormous translucent selenite crystals with correct prismatic geometry, deep teal shadows and restrained amber geothermal light, soft volumetric humidity, controlled fine particles, clear movable elements such as vapor, dust, liquid, reflections, fabric, bubbles, or a simple gesture appropriate to the scene, strong foreground/midground/background separation, vertical 9:16 composition, 2160x3840 if supported, important subject inside the central 80 percent safe area, cleaner darker lower third for captions, no text, no letters, no numbers, no labels, no logo, no watermark, no border, no gore, no fantasy magic, no visible realistic face, no extra limbs. Recurring researcher: one simplified adult 3D field-scientist figure in a white reflective cooling suit, compact silver backpack, opaque dark visor, tiny amber chest lamp; preserve the exact model, proportions, suit, backpack, and visor in every frame. Treat this as the next keyframe of one continuous camera shot: preserve world scale, lens, lighting direction, and all geometry shared with the previous reference; never redesign existing objects.
 
 ## 01 - Impossible scale hook
 
@@ -38,7 +38,7 @@ Save as `assets/images/04.png`.
 
 ## 05 - Human vulnerability
 
-> Medium close shot of the recurring researcher bracing a gloved hand against the same translucent crystal, condensation coating the clear helmet, face visible and strained by heat but not exaggerated, amber chest light reflecting inside the crystal, dense humid air, strong foreground crystal on right and cavern receding left, a bright condensation droplet centered on the visor for the next macro shot.
+> Medium close shot of the recurring researcher bracing a gloved hand against the same translucent crystal, condensation coating the helmet and opaque dark visor, body posture clearly strained by heat but not exaggerated, amber chest light reflecting inside the crystal, dense humid air, strong foreground crystal on right and cavern receding left, a bright condensation droplet centered on the visor for the next macro shot.
 
 Save as `assets/images/05.png`.
 

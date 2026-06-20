@@ -4,32 +4,29 @@ project:
   width: 1080
   height: 1920
   scene_seconds: 2.0
-  transition_seconds: 0.28
   seed: 24062026
 
 render:
-  backend: "diffusion_svd"
-  depth_model: "depth-anything/Depth-Anything-V2-Small-hf"
-  depth_blur: 9
-  motion_strength: 1.0
-  particles: true
-  grain: 0.018
-  vignette: 0.22
+  backend: "diffusion_ltx_bridge"
+  particles: false
+  grain: 0.008
+  vignette: 0.12
   encoder: "h264_nvenc"
   video_bitrate: "16M"
 
 diffusion:
-  model: "stabilityai/stable-video-diffusion-img2vid-xt"
+  model: "Lightricks/LTX-Video-0.9.5"
   width: 576
   height: 1024
-  num_frames: 25
-  source_fps: 12.5
-  conditioning_fps: 7
-  num_inference_steps: 16
-  decode_chunk_size: 4
-  min_guidance_scale: 1.0
-  max_guidance_scale: 3.0
+  num_frames: 57
+  source_fps: 28.5
+  model_frame_rate: 30
+  num_inference_steps: 20
+  guidance_scale: 3.0
+  endpoint_strength: 1.0
+  image_cond_noise_scale: 0.03
   use_cpu_offload: false
+  negative_prompt: "worst quality, inconsistent geometry, morphing objects, duplicate people, deformed anatomy, jitter, flicker, sudden cut, camera jump, blurry, melted crystal, text, watermark"
 
 audio:
   voice: "en-US-AndrewMultilingualNeural"
@@ -55,104 +52,74 @@ scenes:
     narration: "This cave grew school-bus-sized crystals."
     caption: "CRYSTALS BIGGER THAN BUSES"
     highlight: "BIGGER"
-    motion: {type: dolly_in, x: 0.00, y: -0.04, zoom: 0.10}
-    transition: bloom
-    diffusion: {motion_bucket_id: 155, noise_aug_strength: 0.035}
+    video_prompt: "One unbroken cinematic 3D shot. The camera accelerates between the towering rigid crystals toward the circular light, the researcher takes one careful step, mist and dust drift naturally, crystal reflections move consistently, then the camera enters the opening and descends underground. Preserve solid geometry and physical continuity."
   - image: "02.png"
     narration: "It hid a thousand feet underground."
     caption: "1,000 FEET UNDERGROUND"
     highlight: "UNDERGROUND"
-    motion: {type: descend, x: 0.00, y: 0.10, zoom: 0.07}
-    transition: push_down
-    diffusion: {motion_bucket_id: 125, noise_aug_strength: 0.030}
+    video_prompt: "One unbroken descending camera move through the illuminated mine shaft. Rock layers slide upward with correct parallax, cage lights pass the lens, fine dust falls, and the camera reaches the breakthrough tunnel below without any cut or change of lens."
   - image: "03.png"
     narration: "Miners accidentally opened it beneath Naica, Mexico."
     caption: "OPENED BY ACCIDENT"
     highlight: "ACCIDENT"
-    motion: {type: reveal, x: 0.04, y: 0.00, zoom: 0.09}
-    transition: crystal_wipe
-    diffusion: {motion_bucket_id: 190, noise_aug_strength: 0.050}
+    video_prompt: "One continuous push through the newly opened tunnel. Miners step aside, helmet beams sweep across stable rock, humid vapor escapes toward camera, and the diagonal foreground crystal guides the camera into the vast chamber. No cut, no teleporting, no geometry morph."
   - image: "04.png"
     narration: "Transparent pillars crossed the chamber like swords."
     caption: "A FOREST OF CRYSTAL"
     highlight: "CRYSTAL"
-    motion: {type: orbit_right, x: 0.09, y: -0.02, zoom: 0.06}
-    transition: flare
-    diffusion: {motion_bucket_id: 165, noise_aug_strength: 0.040}
+    video_prompt: "A continuous stabilized camera glides around the same enormous crystal and approaches the researcher. Vapor curls slowly, reflections travel across rigid crystal faces, the researcher turns toward the lens, and the camera ends close to the clear helmet visor."
   - image: "05.png"
     narration: "But this cave can overwhelm your body."
     caption: "THE CAVE FIGHTS BACK"
     highlight: "FIGHTS"
-    motion: {type: dolly_in, x: -0.03, y: 0.02, zoom: 0.12}
-    transition: heat_haze
-    diffusion: {motion_bucket_id: 145, noise_aug_strength: 0.040}
+    video_prompt: "The camera continues toward the researcher's helmet in one macro dolly. The researcher raises a gloved hand and breath fogs the visor; one condensation droplet grows in the center while the surrounding cave remains spatially consistent, ending with the droplet filling the frame."
   - image: "06.png"
     narration: "It's fifty-eight Celsius, with near-total humidity."
     caption: "58 C / NEAR 100% HUMIDITY"
     highlight: "58 C"
-    motion: {type: rise, x: 0.02, y: -0.08, zoom: 0.07}
-    transition: macro
-    diffusion: {motion_bucket_id: 105, noise_aug_strength: 0.025}
+    video_prompt: "One seamless macro dive through the central condensation droplet. Refraction bends the cave realistically, tiny droplets slide down glass, and the camera passes through the liquid into a microscopic mineral world with no edit, flash, or discontinuity."
   - image: "07.png"
     narration: "That lethal heat is its secret."
     caption: "HEAT WAS THE SECRET"
     highlight: "SECRET"
-    motion: {type: dolly_in, x: 0.00, y: 0.00, zoom: 0.14}
-    transition: dissolve
-    diffusion: {motion_bucket_id: 115, noise_aug_strength: 0.030}
+    video_prompt: "The microscopic camera follows calcium and sulfate ions drifting in hot water toward an ordered gypsum lattice. Ions rotate gently and lock into place; the camera follows the amber thermal current downward until the lattice becomes a geological chamber above magma. Continuous scale transition, stable forms."
   - image: "08.png"
     narration: "Magma warmed mineral-rich water around the chamber."
     caption: "MAGMA HEATED THE WATER"
     highlight: "MAGMA"
-    motion: {type: rise, x: -0.04, y: -0.10, zoom: 0.05}
-    transition: liquid
-    diffusion: {motion_bucket_id: 205, noise_aug_strength: 0.055}
+    video_prompt: "One continuous vertical camera rise from glowing magma through rock and slow convection currents into the flooded crystal chamber. Hot water flows upward, suspended minerals drift, and the cave outline remains fixed and physically coherent."
   - image: "09.png"
     narration: "Its temperature barely changed for millennia."
     caption: "PERFECTLY STABLE FOR AGES"
     highlight: "AGES"
-    motion: {type: drift_left, x: -0.08, y: 0.01, zoom: 0.06}
-    transition: time_blur
-    diffusion: {motion_bucket_id: 90, noise_aug_strength: 0.020}
+    video_prompt: "A calm continuous orbit around one submerged growing crystal. Water particles drift slowly, light caustics move across rigid surfaces, and the camera closes in on the crystal face until its molecular structure becomes visible. No cut and no sudden motion."
   - image: "10.png"
     narration: "Calcium sulfate slowly locked into giant crystals."
     caption: "MOLECULE BY MOLECULE"
     highlight: "MOLECULE"
-    motion: {type: macro_pull, x: 0.05, y: -0.03, zoom: -0.05}
-    transition: match_cut
-    diffusion: {motion_bucket_id: 110, noise_aug_strength: 0.025}
+    video_prompt: "One smooth pullback along the same crystal lattice as new mineral units attach. Molecular detail gradually resolves into the surface of a monumental real crystal, preserving the same vertical glowing edge throughout the scale change."
   - image: "11.png"
     narration: "Some reached eleven meters over countless centuries."
     caption: "11 METERS LONG"
     highlight: "11 METERS"
-    motion: {type: tilt_up, x: 0.00, y: -0.11, zoom: 0.08}
-    transition: silhouette
-    diffusion: {motion_bucket_id: 145, noise_aug_strength: 0.035}
+    video_prompt: "A continuous crane move travels down the eleven-meter rigid crystal toward the researcher at its base. The researcher walks to the cooling equipment, hoses sway subtly, condensation moves, and the camera settles beside the suit without changing the environment."
   - image: "12.png"
     narration: "Researchers wore cooled suits to survive minutes."
     caption: "COOLED SUITS TO SURVIVE"
     highlight: "SURVIVE"
-    motion: {type: orbit_left, x: -0.08, y: 0.00, zoom: 0.08}
-    transition: condensation
-    diffusion: {motion_bucket_id: 155, noise_aug_strength: 0.040}
+    video_prompt: "The stabilized camera follows the researcher's gloved hand and coolant hose toward the mine pipe. The researcher kneels naturally, the chest lamp sweeps across wet rock, vapor moves slowly, and the pipe leads continuously into the adjacent pump chamber."
   - image: "13.png"
     narration: "Mine pumps had kept the chamber dry."
     caption: "PUMPS HELD BACK THE WATER"
     highlight: "PUMPS"
-    motion: {type: pull_out, x: 0.02, y: 0.04, zoom: -0.05}
-    transition: flood
-    diffusion: {motion_bucket_id: 200, noise_aug_strength: 0.055}
+    video_prompt: "One continuous tracking shot follows the same pipe past working pumps toward the circular crystal tunnel. Pump mechanisms rotate consistently, water flows through transparent sections, lights flicker subtly, and the water begins rising as the camera enters the tunnel."
   - image: "14.png"
     narration: "Then warm water swallowed the crystals again."
     caption: "THE WATER RETURNED"
     highlight: "RETURNED"
-    motion: {type: sink, x: 0.00, y: 0.10, zoom: 0.05}
-    transition: submerge
-    diffusion: {motion_bucket_id: 230, noise_aug_strength: 0.060}
+    video_prompt: "The camera continues through the tunnel as clear warm water rises around it. Bubbles pass upward, crystals refract consistently below the waterline, the camera submerges smoothly, and the flooded cave is revealed with no cut or morphing."
   - image: "15.png"
     narration: "Now, those hidden giants may still be growing."
     caption: "THEY MAY STILL BE GROWING"
     highlight: "STILL"
-    motion: {type: loop_close, x: 0.00, y: -0.04, zoom: 0.11}
-    transition: none
-    diffusion: {motion_bucket_id: 105, noise_aug_strength: 0.025}
+    video_prompt: "A slow unbroken underwater orbit through the flooded crystal cave. Bubbles and mineral particles drift, caustic light moves across rigid giant crystals, and the camera rises toward a circular glow that resolves exactly into the opening view from the first frame, creating a perfect visual loop."

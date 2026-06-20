@@ -10,14 +10,10 @@ import numpy as np
 
 from .captions import CaptionRenderer
 from .config import get_timeline
-from .depth import DepthEstimator, cover_image
 from .media import ffmpeg_has_encoder, image_path, require_binary, run
 from .motion import (
-    CameraRenderer,
     ParticleField,
-    ScenePlate,
     finish_frame,
-    transition_frame,
 )
 
 
@@ -69,144 +65,13 @@ def silent_video_ready(config: dict, path: Path) -> bool:
         return False
 
 
-def _load_plates(config: dict) -> list[ScenePlate]:
-    root = Path(config["_root"])
-    timeline = get_timeline(config)
-    render_config = config["render"]
-    estimator = DepthEstimator(render_config["depth_model"], root / "cache" / "depth")
-    plates: list[ScenePlate] = []
-    for index, scene in enumerate(config["scenes"], start=1):
-        print(f"Depth {index:02d}/15: {scene['image']}")
-        path = image_path(root, scene["image"])
-        rgb = cover_image(path, timeline.width, timeline.height)
-        cache_key = f"{index:02d}_{path.stat().st_mtime_ns}_{rgb.shape[1]}x{rgb.shape[0]}"
-        depth = estimator.estimate(rgb, cache_key, int(render_config["depth_blur"]))
-        plates.append(
-            ScenePlate(
-                rgb=rgb,
-                depth=depth,
-                motion=scene["motion"],
-                seed=int(config["project"]["seed"]) + index,
-            )
-        )
-    return plates
-
-
 def render_silent_video(config: dict, output: Path) -> Path:
-    if config["render"].get("backend") == "diffusion_svd":
-        result = _render_diffusion_silent_video(config, output)
-    else:
-        result = _render_depth_silent_video(config, output)
+    result = _render_diffusion_silent_video(config, output)
     output.with_suffix(".meta.json").write_text(
         json.dumps({"signature": _render_signature(config)}, indent=2),
         encoding="utf-8",
     )
     return result
-
-
-def _render_depth_silent_video(config: dict, output: Path) -> Path:
-    ffmpeg = require_binary("ffmpeg")
-    timeline = get_timeline(config)
-    render_config = config["render"]
-    plates = _load_plates(config)
-    camera = CameraRenderer(
-        timeline.width,
-        timeline.height,
-        float(render_config["motion_strength"]),
-    )
-    captioner = CaptionRenderer(config["captions"], timeline.width, timeline.height)
-    particle_fields = [
-        ParticleField(timeline.width, timeline.height, plate.seed) for plate in plates
-    ]
-    requested_encoder = str(render_config["encoder"])
-    encoder = requested_encoder if ffmpeg_has_encoder(requested_encoder) else "libx264"
-    if encoder != requested_encoder:
-        print(f"Encoder {requested_encoder} unavailable; falling back to libx264")
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-    command = [
-        ffmpeg,
-        "-y",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-f",
-        "rawvideo",
-        "-pix_fmt",
-        "rgb24",
-        "-s",
-        f"{timeline.width}x{timeline.height}",
-        "-r",
-        str(timeline.fps),
-        "-i",
-        "-",
-        "-an",
-        "-c:v",
-        encoder,
-    ]
-    if encoder == "h264_nvenc":
-        command += [
-            "-preset",
-            "p6",
-            "-tune",
-            "hq",
-            "-rc",
-            "vbr",
-            "-cq",
-            "18",
-            "-b:v",
-            str(render_config["video_bitrate"]),
-            "-maxrate",
-            "24M",
-            "-bufsize",
-            "32M",
-        ]
-    else:
-        command += ["-preset", "medium", "-crf", "18"]
-    command += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)]
-
-    process = subprocess.Popen(command, stdin=subprocess.PIPE)
-    if process.stdin is None:
-        raise RuntimeError("Could not open FFmpeg input pipe")
-    transition_frames = round(
-        float(config["project"]["transition_seconds"]) * timeline.fps
-    )
-    rng = np.random.default_rng(int(config["project"]["seed"]))
-    try:
-        for scene_index, (scene, plate) in enumerate(zip(config["scenes"], plates)):
-            print(f"Render {scene_index + 1:02d}/15")
-            for local_frame in range(timeline.frames_per_scene):
-                progress = local_frame / max(timeline.frames_per_scene - 1, 1)
-                frame = camera.frame(plate, progress)
-                transition_start = timeline.frames_per_scene - transition_frames
-                if scene_index < len(plates) - 1 and local_frame >= transition_start:
-                    amount = (local_frame - transition_start + 1) / transition_frames
-                    following = camera.frame(plates[scene_index + 1], amount * 0.12)
-                    frame = transition_frame(frame, following, amount, scene["transition"])
-                if bool(render_config.get("particles", True)):
-                    absolute_seconds = (
-                        scene_index * timeline.scene_seconds + local_frame / timeline.fps
-                    )
-                    frame = particle_fields[scene_index].draw(frame, absolute_seconds)
-                frame = captioner.draw(
-                    frame,
-                    scene["caption"],
-                    scene["highlight"],
-                    progress,
-                )
-                frame = finish_frame(
-                    frame,
-                    float(render_config["grain"]),
-                    float(render_config["vignette"]),
-                    rng,
-                )
-                process.stdin.write(np.ascontiguousarray(frame).tobytes())
-    finally:
-        process.stdin.close()
-    return_code = process.wait()
-    if return_code:
-        raise RuntimeError(f"FFmpeg exited with status {return_code}")
-    return output
 
 
 def _read_clip(path: Path) -> list[np.ndarray]:
@@ -237,14 +102,30 @@ def _sample_clip(frames: list[np.ndarray], progress: float) -> np.ndarray:
     return cv2.addWeighted(frames[left], 1.0 - amount, frames[right], amount, 0.0)
 
 
+def _validate_bridge_chain(clips: list[list[np.ndarray]], threshold: float = 8.0) -> None:
+    for index, clip in enumerate(clips):
+        following = clips[(index + 1) % len(clips)]
+        error = float(
+            np.mean(
+                np.abs(clip[-1].astype(np.float32) - following[0].astype(np.float32))
+            )
+        )
+        print(f"Boundary {index + 1:02d}: mean pixel error={error:.2f}")
+        if error > threshold:
+            raise ValueError(
+                f"Bridge {index + 1:02d} does not share its endpoint with the next bridge"
+            )
+
+
 def _render_diffusion_silent_video(config: dict, output: Path) -> Path:
-    from .diffusion import StableVideoGenerator
+    from .diffusion import ContinuousBridgeGenerator
 
     ffmpeg = require_binary("ffmpeg")
     timeline = get_timeline(config)
     render_config = config["render"]
-    clip_paths = StableVideoGenerator(config).generate_all()
+    clip_paths = ContinuousBridgeGenerator(config).generate_all()
     clips = [_read_clip(path) for path in clip_paths]
+    _validate_bridge_chain(clips)
     captioner = CaptionRenderer(config["captions"], timeline.width, timeline.height)
     particle_fields = [
         ParticleField(
@@ -305,31 +186,19 @@ def _render_diffusion_silent_video(config: dict, output: Path) -> Path:
     if process.stdin is None:
         raise RuntimeError("Could not open FFmpeg diffusion finishing pipe")
 
-    transition_frames = round(
-        float(config["project"]["transition_seconds"]) * timeline.fps
-    )
     rng = np.random.default_rng(int(config["project"]["seed"]))
     try:
         for scene_index, (scene, clip) in enumerate(zip(config["scenes"], clips)):
             print(f"Finish diffusion {scene_index + 1:02d}/15")
             for local_frame in range(timeline.frames_per_scene):
-                progress = local_frame / max(timeline.frames_per_scene - 1, 1)
+                # The following bridge owns the shared endpoint, avoiding a one-frame hold.
+                progress = local_frame / timeline.frames_per_scene
                 frame = _sample_clip(clip, progress)
                 frame = cv2.resize(
                     frame,
                     (timeline.width, timeline.height),
                     interpolation=cv2.INTER_LANCZOS4,
                 )
-                transition_start = timeline.frames_per_scene - transition_frames
-                if scene_index < len(clips) - 1 and local_frame >= transition_start:
-                    amount = (local_frame - transition_start + 1) / transition_frames
-                    following = _sample_clip(clips[scene_index + 1], amount * 0.10)
-                    following = cv2.resize(
-                        following,
-                        (timeline.width, timeline.height),
-                        interpolation=cv2.INTER_LANCZOS4,
-                    )
-                    frame = transition_frame(frame, following, amount, scene["transition"])
                 if bool(render_config.get("particles", True)):
                     absolute_seconds = (
                         scene_index * timeline.scene_seconds + local_frame / timeline.fps

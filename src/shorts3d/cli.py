@@ -66,10 +66,10 @@ def run_doctor(config: dict) -> None:
             "scientific stack. Reinstall from the updated requirements."
         )
     try:
-        if config["render"].get("backend") == "diffusion_svd":
-            from diffusers import StableVideoDiffusionPipeline  # noqa: F401
+        if config["render"].get("backend") == "diffusion_ltx_bridge":
+            from diffusers import LTXConditionPipeline  # noqa: F401
         else:
-            from transformers import AutoImageProcessor, AutoModelForDepthEstimation  # noqa: F401
+            raise ValueError(f"Unsupported render backend: {config['render'].get('backend')}")
     except (ImportError, RuntimeError, ValueError) as error:
         raise RuntimeError(
             "The video model stack is inconsistent. Run `bash scripts/lightning.sh`, "
