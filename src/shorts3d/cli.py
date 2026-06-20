@@ -8,7 +8,12 @@ from pathlib import Path
 from .audio import create_ambience, synthesize_narration
 from .config import get_timeline, load_config
 from .media import ffmpeg_has_encoder, probe_duration, require_binary
-from .pipeline import assemble_final, render_silent_video, validate_assets
+from .pipeline import (
+    assemble_final,
+    render_silent_video,
+    silent_video_ready,
+    validate_assets,
+)
 
 
 def paths(config: dict) -> dict[str, Path]:
@@ -42,6 +47,7 @@ def run_validate(config: dict) -> None:
 
 def run_doctor(config: dict) -> None:
     import cv2
+    import diffusers
     import numpy as np
     import torch
     import transformers
@@ -60,11 +66,14 @@ def run_doctor(config: dict) -> None:
             "scientific stack. Reinstall from the updated requirements."
         )
     try:
-        from transformers import AutoImageProcessor, AutoModelForDepthEstimation  # noqa: F401
+        if config["render"].get("backend") == "diffusion_svd":
+            from diffusers import StableVideoDiffusionPipeline  # noqa: F401
+        else:
+            from transformers import AutoImageProcessor, AutoModelForDepthEstimation  # noqa: F401
     except (ImportError, RuntimeError, ValueError) as error:
         raise RuntimeError(
-            "The Transformers image stack is inconsistent. Run the recovery commands "
-            "in README.md, then rerun `shorts3d doctor`."
+            "The video model stack is inconsistent. Run `bash scripts/lightning.sh`, "
+            "then rerun `shorts3d doctor`."
         ) from error
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is unavailable; attach the NVIDIA L4 before rendering")
@@ -72,6 +81,7 @@ def run_doctor(config: dict) -> None:
     print(f"Python:       {sys.version.split()[0]}")
     print(f"NumPy:        {np.__version__}")
     print(f"OpenCV:       {cv2.__version__}")
+    print(f"Diffusers:    {diffusers.__version__}")
     print(f"Transformers: {transformers.__version__}")
     print(f"PyTorch:      {torch.__version__}")
     print(f"GPU:          {torch.cuda.get_device_name(0)}")
@@ -80,7 +90,7 @@ def run_doctor(config: dict) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Render a depth-aware 30-second science short")
+    parser = argparse.ArgumentParser(description="Render a diffusion-animated 30-second science short")
     parser.add_argument(
         "command",
         choices=(
@@ -113,9 +123,6 @@ def main() -> None:
         run_doctor(config)
     if args.command == "resume":
         run_doctor(config)
-        if media_ready(media["final"]):
-            print(f"Already finished: {media['final']}")
-            return
         if not media_ready(media["narration"]):
             asyncio.run(synthesize_narration(config, media["narration"]))
         else:
@@ -124,7 +131,7 @@ def main() -> None:
             create_ambience(config, media["ambience"])
         else:
             print(f"Reuse: {media['ambience']}")
-        if not media_ready(media["silent"]):
+        if not media_ready(media["silent"]) or not silent_video_ready(config, media["silent"]):
             render_silent_video(config, media["silent"])
         else:
             print(f"Reuse: {media['silent']}")

@@ -10,7 +10,7 @@ Every prompt below deliberately leaves the center-lower caption area readable an
 
 Paste this paragraph at the beginning of every prompt:
 
-> Original premium scientific 3D documentary frame, physically plausible materials and lighting, mysterious but credible, cinematic photoreal CGI, enormous translucent selenite crystals with correct prismatic geometry, deep teal shadows and restrained amber geothermal light, volumetric humidity, fine atmospheric particles, high micro-detail, strong foreground/midground/background separation for depth animation, vertical 9:16 composition, 2160x3840 if supported, important subject inside the central 80 percent safe area, cleaner darker area across the lower third for captions, no text, no letters, no numbers, no labels, no logo, no watermark, no border, no gore, no fantasy magic, no extra limbs. Recurring researcher: one adult field scientist in a white reflective cooling suit, compact silver backpack, clear full-face helmet, tiny amber chest lamp; preserve this exact design whenever the researcher appears.
+> Original premium scientific 3D documentary frame, physically plausible materials and lighting, mysterious but credible, cinematic photoreal CGI, enormous translucent selenite crystals with correct prismatic geometry, deep teal shadows and restrained amber geothermal light, volumetric humidity, fine atmospheric particles, high micro-detail, clear movable elements such as vapor, dust, liquid, reflections, fabric, bubbles, or a human gesture appropriate to the scene, strong foreground/midground/background separation for diffusion video motion, vertical 9:16 composition, 2160x3840 if supported, important subject inside the central 80 percent safe area, cleaner darker area across the lower third for captions, no text, no letters, no numbers, no labels, no logo, no watermark, no border, no gore, no fantasy magic, no extra limbs. Recurring researcher: one adult field scientist in a white reflective cooling suit, compact silver backpack, clear full-face helmet, tiny amber chest lamp; preserve this exact design whenever the researcher appears.
 
 ## 01 - Impossible scale hook
 
@@ -113,4 +113,3 @@ Regenerate an image if any answer is yes:
 - Is a major object accidentally cropped or anatomically broken?
 - Did the diagonal/circle/vertical handoff described in the prompt disappear?
 - Is the image under 1080x1920? If yes, regenerate at higher resolution rather than relying on upscaling.
-

@@ -1,6 +1,6 @@
 # Mystery Shorts 3D
 
-This repository turns 15 sequential portrait images into an original 30-second, 1080x1920 science short. It is built for an NVIDIA L4 and a tight runtime budget. It does **not** run a diffusion video model 15 times. Instead, Depth Anything estimates scene geometry once, the renderer creates depth-dependent camera motion, and NVENC encodes 900 frames. This makes every shot move in 3D while keeping the source images stable and the total GPU session practical.
+This repository turns 15 sequential portrait images into an original 30-second, 1080x1920 science short. It runs **Stable Video Diffusion XT on every image**, using scene-specific motion conditioning so water, vapor, reflections, dust, people, and geothermal effects develop real temporal motion instead of a slideshow or simple camera pan. It is configured for an NVIDIA L4 and caches every completed diffusion shot to protect the runtime budget.
 
 The included episode is **The Cave That Shouldn't Exist**, about the Cave of Crystals beneath Naica, Mexico. The writing uses a fast hook, escalating explanation, a reveal, and an unresolved loop. It does not imitate any creator's exact wording, voice, or branding.
 
@@ -9,7 +9,8 @@ The included episode is **The Cave That Shouldn't Exist**, about the Cave of Cry
 - Exact duration: 30.00 seconds
 - Exact canvas: 1080x1920, 9:16 portrait
 - Frame rate: 30 fps, 900 frames
-- 15 depth-animated scenes, two seconds each
+- 15 diffusion-generated video scenes, two seconds each
+- Scene-specific motion buckets and noise conditioning for varied dynamics
 - Transitions choreographed inside the fixed timeline
 - Scene-locked neural narration and original procedural sound design
 - Burned-in high-contrast captions plus a separate SRT file
@@ -65,12 +66,13 @@ edge-tts --list-voices | grep 'en-US'
 1. Synthesize and time-fit 15 narration lines.
 2. Generate a copyright-safe ambient bed, impacts, whooshes, and chimes.
 3. Validate all input images.
-4. Estimate and cache 15 depth maps on the L4.
-5. Render depth parallax, camera paths, particles, captions, and transitions.
-6. Encode with the L4's H.264 NVENC hardware encoder.
-7. Mix and loudness-normalize the final audio.
+4. Generate and cache 15 two-second SVD-XT clips on the L4.
+5. Resample the 25-frame clips to a smooth 30 fps timeline.
+6. Apply boundary-matched transitions, particles, captions, and 1080x1920 finishing.
+7. Encode with the L4's H.264 NVENC hardware encoder.
+8. Mix and loudness-normalize the final audio.
 
-The first run downloads the depth model. Depth maps remain in `cache/depth/`, so a later edit to captions or motion reuses them unless an image changes. Stop the GPU as soon as the final verification commands pass.
+The first run downloads the SVD-XT model and is the expensive run. Individual clips remain in `cache/diffusion/`; rerunning after a failure reuses every clip whose source image and motion settings are unchanged. `shorts3d resume` also reuses valid narration, ambience, and signed final-stage renders. Stop the GPU as soon as the final verification commands pass.
 
 ## Step 6: Inspect before publishing
 
@@ -95,7 +97,7 @@ shorts3d render
 shorts3d assemble
 ```
 
-Use individual commands when revising. Editing only narration requires `narrate` then `assemble`. Editing captions or camera motion requires `render` then `assemble`. Replacing an image automatically invalidates only that image's depth cache.
+Use individual commands when revising. Editing only narration requires `narrate` then `assemble`. Editing captions requires `render` then `assemble`. Replacing one image or changing its `diffusion` settings invalidates only that scene's diffusion clip. Use `resume` after an interrupted run.
 
 ## Lightning AI terminal commands
 
@@ -139,11 +141,16 @@ bash scripts/lightning.sh --render
 
 **CUDA reports false:** Recreate the Studio with an L4 or install the matching CUDA PyTorch build from the official PyTorch selector. Do not guess a CUDA wheel version.
 
+**CUDA out of memory while loading SVD-XT:** Set `diffusion.use_cpu_offload: true` in `project.yaml`, then run `shorts3d resume`. This is slower but stays within the L4's memory. Completed scene clips remain cached.
+
+**Motion is too chaotic in one scene:** Lower only that scene's `motion_bucket_id` by 20-40 and keep `noise_aug_strength` at or below `0.04`. This invalidates and regenerates only that scene.
+
 **Narration service is unreachable:** Run `shorts3d sound` and `shorts3d render`, record the 15 lines from `project.yaml` externally, place an exact 30-second mono/stereo WAV at `assets/audio/narration.wav`, then run `shorts3d assemble`.
 
 **A camera move bends a face:** Reduce that scene's `motion.x`, `motion.y`, and `motion.zoom` in `project.yaml`, then rerun `shorts3d render` and `shorts3d assemble`.
 
 **A prompt creates labels:** Regenerate it. AI-rendered text should never be used; captions are added by this repository.
+"# del_anim" 
 "# del_anim" 
 "# del_anim" 
 "# del_anim" 

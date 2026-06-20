@@ -62,9 +62,24 @@ def validate_config(config: dict[str, Any]) -> None:
     timeline = get_timeline(config)
     if abs(timeline.duration - 30.0) > 1 / timeline.fps:
         raise ValueError(f"Timeline must be 30 seconds, got {timeline.duration:.3f}")
+    if config["render"].get("backend") == "diffusion_svd":
+        if "diffusion" not in config:
+            raise ValueError("The diffusion_svd backend requires a diffusion section")
+        diffusion = config["diffusion"]
+        if int(diffusion["width"]) % 8 or int(diffusion["height"]) % 8:
+            raise ValueError("Diffusion width and height must be divisible by 8")
+        clip_seconds = int(diffusion["num_frames"]) / float(diffusion["source_fps"])
+        if abs(clip_seconds - timeline.scene_seconds) > 0.01:
+            raise ValueError(
+                f"Diffusion clips must be {timeline.scene_seconds:.2f}s, got {clip_seconds:.2f}s"
+            )
     required = {"image", "narration", "caption", "highlight", "motion", "transition"}
     for number, scene in enumerate(config["scenes"], start=1):
         missing = required - scene.keys()
         if missing:
             raise ValueError(f"Scene {number:02d} is missing: {sorted(missing)}")
-
+        if config["render"].get("backend") == "diffusion_svd":
+            diffusion_scene = scene.get("diffusion", {})
+            motion_bucket = int(diffusion_scene.get("motion_bucket_id", 150))
+            if not 1 <= motion_bucket <= 255:
+                raise ValueError(f"Scene {number:02d} motion_bucket_id must be 1..255")
