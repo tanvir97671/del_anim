@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .audio import create_ambience, synthesize_narration
 from .config import get_timeline, load_config
-from .media import ffmpeg_has_encoder, require_binary
+from .media import ffmpeg_has_encoder, probe_duration, require_binary
 from .pipeline import assemble_final, render_silent_video, validate_assets
 
 
@@ -19,6 +19,15 @@ def paths(config: dict) -> dict[str, Path]:
         "silent": root / "output" / "silent.mp4",
         "final": root / "output" / "cave_of_crystals_short.mp4",
     }
+
+
+def media_ready(path: Path, expected_duration: float = 30.0) -> bool:
+    if not path.exists() or path.stat().st_size == 0:
+        return False
+    try:
+        return abs(probe_duration(path) - expected_duration) <= 0.15
+    except (OSError, RuntimeError, ValueError):
+        return False
 
 
 def run_validate(config: dict) -> None:
@@ -74,7 +83,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Render a depth-aware 30-second science short")
     parser.add_argument(
         "command",
-        choices=("doctor", "validate", "narrate", "sound", "render", "assemble", "all"),
+        choices=(
+            "doctor",
+            "validate",
+            "narrate",
+            "sound",
+            "render",
+            "assemble",
+            "resume",
+            "all",
+        ),
     )
     parser.add_argument("--config", default="project.yaml")
     return parser
@@ -93,6 +111,32 @@ def main() -> None:
         return
     if args.command == "all":
         run_doctor(config)
+    if args.command == "resume":
+        run_doctor(config)
+        if media_ready(media["final"]):
+            print(f"Already finished: {media['final']}")
+            return
+        if not media_ready(media["narration"]):
+            asyncio.run(synthesize_narration(config, media["narration"]))
+        else:
+            print(f"Reuse: {media['narration']}")
+        if not media_ready(media["ambience"]):
+            create_ambience(config, media["ambience"])
+        else:
+            print(f"Reuse: {media['ambience']}")
+        if not media_ready(media["silent"]):
+            render_silent_video(config, media["silent"])
+        else:
+            print(f"Reuse: {media['silent']}")
+        assemble_final(
+            config,
+            media["silent"],
+            media["narration"],
+            media["ambience"],
+            media["final"],
+        )
+        print(f"Finished: {media['final']}")
+        return
     if args.command in {"narrate", "all"}:
         asyncio.run(synthesize_narration(config, media["narration"]))
     if args.command in {"sound", "all"}:

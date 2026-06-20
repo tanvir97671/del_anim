@@ -1,9 +1,10 @@
 import tomllib
 from pathlib import Path
 
-from shorts3d.config import get_timeline, load_config
 import numpy as np
 
+from shorts3d.cli import media_ready
+from shorts3d.config import get_timeline, load_config
 from shorts3d.motion import smoothstep, transition_frame
 
 
@@ -45,3 +46,7 @@ def test_lightning_dependencies_do_not_select_numpy_two() -> None:
     assert "opencv-python-headless==4.10.0.84" in dependencies
     assert "urllib3>=1.26,<=2.5.0" in dependencies
     assert not any(dependency.startswith("scipy") for dependency in dependencies)
+
+
+def test_missing_media_is_not_resumable() -> None:
+    assert not media_ready(ROOT / "definitely-missing-test-media.mp4")
