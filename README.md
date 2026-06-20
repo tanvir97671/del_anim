@@ -106,20 +106,20 @@ Run this complete block from the uploaded project directory:
 nvidia-smi
 cd /teamspace/studios/this_studio/del_anim
 
-# Create an isolated environment while reusing Lightning's CUDA-enabled PyTorch.
-python -m venv .venv --system-site-packages
-.venv/bin/python -m pip install --upgrade pip setuptools wheel
-.venv/bin/python -m pip install -r requirements.txt
+# Lightning permits one managed Conda environment and blocks venv creation.
+PYTHON=/home/zeus/miniconda3/envs/cloudspace/bin/python
+$PYTHON -m pip install --no-cache-dir --force-reinstall "numpy==1.26.4" "opencv-python-headless==4.10.0.84"
+$PYTHON -m pip install --no-cache-dir --upgrade -e ".[dev]"
 
 # Install FFmpeg only if `ffmpeg -version` fails.
 ffmpeg -version || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
 # Verify dependencies, CUDA, NVENC, input assets, and the exact timeline.
-.venv/bin/shorts3d doctor
-.venv/bin/python -m pytest -q
+$PYTHON -m shorts3d.cli doctor
+$PYTHON -m pytest -q
 
 # Produce narration, sound design, depth maps, animation, captions, and final MP4.
-.venv/bin/shorts3d all
+$PYTHON -m shorts3d.cli all
 
 # Verify the deliverable dimensions, duration, codecs, and frame rate.
 ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -show_entries format=duration -of default=noprint_wrappers=1 output/cave_of_crystals_short.mp4
@@ -136,32 +136,19 @@ find /teamspace/studios/this_studio -maxdepth 2 -name project.yaml -print
 
 ## Repair a NumPy binary incompatibility
 
-If an earlier install reports `numpy.dtype size changed`, it upgraded the shared
-Lightning environment to NumPy 2.x while scikit-learn still expected NumPy 1.x.
-Pull this revision and rebuild the project-local environment:
+If an earlier install reports `numpy.dtype size changed`, it upgraded Lightning's
+managed Conda environment to NumPy 2.x while scikit-learn still expected NumPy 1.x.
+Lightning Studios block additional venvs, so repair the managed environment directly:
 
 ```bash
 cd ~/del_anim
 git pull
-rm -rf .venv
-python -m venv .venv --system-site-packages
-.venv/bin/python -m pip install --upgrade pip setuptools wheel
-.venv/bin/python -m pip install --no-cache-dir -r requirements.txt
-.venv/bin/shorts3d doctor
-```
-
-The explicit `.venv/bin/...` paths prevent accidental installation into
-`/home/zeus/miniconda3/envs/cloudspace`. If that base environment was already
-modified and `doctor` still fails, repair its ABI once, then rebuild the venv:
-
-```bash
-/home/zeus/miniconda3/envs/cloudspace/bin/python -m pip install --force-reinstall --no-cache-dir "numpy==1.26.4"
-rm -rf .venv
-python -m venv .venv --system-site-packages
-.venv/bin/python -m pip install --no-cache-dir -r requirements.txt
-.venv/bin/shorts3d doctor
-.venv/bin/shorts3d render
-.venv/bin/shorts3d assemble
+PYTHON=/home/zeus/miniconda3/envs/cloudspace/bin/python
+$PYTHON -m pip install --no-cache-dir --force-reinstall "numpy==1.26.4" "opencv-python-headless==4.10.0.84" "transformers==4.49.0"
+$PYTHON -m pip install --no-cache-dir --upgrade -e ".[dev]"
+hash -r
+$PYTHON -m shorts3d.cli doctor
+$PYTHON -m shorts3d.cli all
 ```
 
 ## Troubleshooting

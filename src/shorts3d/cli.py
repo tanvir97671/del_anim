@@ -53,6 +53,7 @@ def run_doctor(config: dict) -> None:
         ) from error
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is unavailable; attach the NVIDIA L4 before rendering")
+    print(f"Executable:   {sys.executable}")
     print(f"Python:       {sys.version.split()[0]}")
     print(f"NumPy:        {np.__version__}")
     print(f"OpenCV:       {cv2.__version__}")
