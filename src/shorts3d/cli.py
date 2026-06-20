@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import sys
 from pathlib import Path
 
 from .audio import create_ambience, synthesize_narration
 from .config import get_timeline, load_config
+from .media import ffmpeg_has_encoder, require_binary
 from .pipeline import assemble_final, render_silent_video, validate_assets
 
 
@@ -29,11 +31,43 @@ def run_validate(config: dict) -> None:
         print(message)
 
 
+def run_doctor(config: dict) -> None:
+    import cv2
+    import numpy as np
+    import torch
+    import transformers
+
+    require_binary("ffmpeg")
+    require_binary("ffprobe")
+    if sys.version_info < (3, 13) and int(np.__version__.split(".")[0]) >= 2:
+        raise RuntimeError(
+            "NumPy 2.x is incompatible with Lightning's preinstalled Python 3.12 "
+            "scientific stack. Reinstall from the updated requirements."
+        )
+    try:
+        from transformers import AutoImageProcessor, AutoModelForDepthEstimation  # noqa: F401
+    except (ImportError, RuntimeError, ValueError) as error:
+        raise RuntimeError(
+            "The Transformers image stack is inconsistent. Run the recovery commands "
+            "in README.md, then rerun `shorts3d doctor`."
+        ) from error
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA is unavailable; attach the NVIDIA L4 before rendering")
+    print(f"Python:       {sys.version.split()[0]}")
+    print(f"NumPy:        {np.__version__}")
+    print(f"OpenCV:       {cv2.__version__}")
+    print(f"Transformers: {transformers.__version__}")
+    print(f"PyTorch:      {torch.__version__}")
+    print(f"GPU:          {torch.cuda.get_device_name(0)}")
+    print(f"NVENC:        {'yes' if ffmpeg_has_encoder('h264_nvenc') else 'no (CPU fallback)'}")
+    run_validate(config)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Render a depth-aware 30-second science short")
     parser.add_argument(
         "command",
-        choices=("validate", "narrate", "sound", "render", "assemble", "all"),
+        choices=("doctor", "validate", "narrate", "sound", "render", "assemble", "all"),
     )
     parser.add_argument("--config", default="project.yaml")
     return parser
@@ -47,6 +81,11 @@ def main() -> None:
     if args.command == "validate":
         run_validate(config)
         return
+    if args.command == "doctor":
+        run_doctor(config)
+        return
+    if args.command == "all":
+        run_doctor(config)
     if args.command in {"narrate", "all"}:
         asyncio.run(synthesize_narration(config, media["narration"]))
     if args.command in {"sound", "all"}:

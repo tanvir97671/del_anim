@@ -6,11 +6,19 @@ from pathlib import Path
 
 import edge_tts
 import numpy as np
-from scipy.io import wavfile
-from scipy.signal import lfilter
 
 from .config import get_timeline
 from .media import probe_duration, require_binary, run
+
+
+def _write_pcm16_wav(output: Path, sample_rate: int, samples: np.ndarray) -> None:
+    channels = 1 if samples.ndim == 1 else samples.shape[1]
+    pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2")
+    with wave.open(str(output), "wb") as destination:
+        destination.setnchannels(channels)
+        destination.setsampwidth(2)
+        destination.setframerate(sample_rate)
+        destination.writeframes(pcm.tobytes())
 
 
 def _atempo_chain(speed: float) -> str:
@@ -123,7 +131,10 @@ def create_ambience(config: dict, output: Path) -> Path:
         + 0.035 * np.sin(2 * np.pi * (112.0 + 7.0 * np.sin(time * 0.17)) * time)
     )
     noise = rng.normal(0.0, 1.0, samples)
-    texture = lfilter([0.012], [1.0, -0.985], noise)
+    spectrum = np.fft.rfft(noise)
+    frequencies = np.fft.rfftfreq(samples, d=1.0 / sample_rate)
+    spectrum /= np.sqrt(np.maximum(frequencies, 0.25))
+    texture = np.fft.irfft(spectrum, n=samples)
     texture /= max(np.max(np.abs(texture)), 1e-6)
     bed = drone + 0.065 * texture
 
@@ -133,7 +144,7 @@ def create_ambience(config: dict, output: Path) -> Path:
         local = np.arange(end - start) / sample_rate
         envelope = np.sin(np.linspace(0, np.pi, end - start)) ** 2
         whoosh = rng.normal(0.0, 1.0, end - start)
-        whoosh = lfilter([1.0, -1.0], [1.0, -0.76], whoosh)
+        whoosh = np.diff(whoosh, prepend=whoosh[0])
         whoosh /= max(np.max(np.abs(whoosh)), 1e-6)
         impact = np.sin(2 * np.pi * (84.0 * np.exp(-local * 5.5)) * local)
         bed[start:end] += envelope * (0.12 * whoosh + 0.10 * impact)
@@ -153,5 +164,5 @@ def create_ambience(config: dict, output: Path) -> Path:
     bed = np.clip(bed / peak * 0.88, -1.0, 1.0)
     stereo = np.column_stack((bed, np.roll(bed, 31)))
     output.parent.mkdir(parents=True, exist_ok=True)
-    wavfile.write(output, sample_rate, (stereo * 32767).astype(np.int16))
+    _write_pcm16_wav(output, sample_rate, stereo)
     return output

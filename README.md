@@ -106,22 +106,20 @@ Run this complete block from the uploaded project directory:
 nvidia-smi
 cd /teamspace/studios/this_studio/del_anim
 
-# Create the environment. Lightning images normally include CUDA-enabled PyTorch.
+# Create an isolated environment while reusing Lightning's CUDA-enabled PyTorch.
 python -m venv .venv --system-site-packages
-source .venv/bin/activate
-python -m pip install --upgrade pip setuptools wheel
-python -m pip install -r requirements.txt
+.venv/bin/python -m pip install --upgrade pip setuptools wheel
+.venv/bin/python -m pip install -r requirements.txt
 
 # Install FFmpeg only if `ffmpeg -version` fails.
 ffmpeg -version || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
-# Verify CUDA, input assets, and the exact timeline before spending render time.
-python -c "import torch; print('CUDA:', torch.cuda.is_available(), 'GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NONE')"
-shorts3d validate
-pytest -q
+# Verify dependencies, CUDA, NVENC, input assets, and the exact timeline.
+.venv/bin/shorts3d doctor
+.venv/bin/python -m pytest -q
 
 # Produce narration, sound design, depth maps, animation, captions, and final MP4.
-shorts3d all
+.venv/bin/shorts3d all
 
 # Verify the deliverable dimensions, duration, codecs, and frame rate.
 ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -show_entries format=duration -of default=noprint_wrappers=1 output/cave_of_crystals_short.mp4
@@ -136,6 +134,36 @@ If the uploaded folder has a different name, replace the `cd` path. To locate it
 find /teamspace/studios/this_studio -maxdepth 2 -name project.yaml -print
 ```
 
+## Repair a NumPy binary incompatibility
+
+If an earlier install reports `numpy.dtype size changed`, it upgraded the shared
+Lightning environment to NumPy 2.x while scikit-learn still expected NumPy 1.x.
+Pull this revision and rebuild the project-local environment:
+
+```bash
+cd ~/del_anim
+git pull
+rm -rf .venv
+python -m venv .venv --system-site-packages
+.venv/bin/python -m pip install --upgrade pip setuptools wheel
+.venv/bin/python -m pip install --no-cache-dir -r requirements.txt
+.venv/bin/shorts3d doctor
+```
+
+The explicit `.venv/bin/...` paths prevent accidental installation into
+`/home/zeus/miniconda3/envs/cloudspace`. If that base environment was already
+modified and `doctor` still fails, repair its ABI once, then rebuild the venv:
+
+```bash
+/home/zeus/miniconda3/envs/cloudspace/bin/python -m pip install --force-reinstall --no-cache-dir "numpy==1.26.4"
+rm -rf .venv
+python -m venv .venv --system-site-packages
+.venv/bin/python -m pip install --no-cache-dir -r requirements.txt
+.venv/bin/shorts3d doctor
+.venv/bin/shorts3d render
+.venv/bin/shorts3d assemble
+```
+
 ## Troubleshooting
 
 **`h264_nvenc` unavailable:** The renderer automatically falls back to CPU `libx264`, but that is slower. Confirm the Studio is actually attached to an NVIDIA L4 and that FFmpeg was built with NVENC.
@@ -147,4 +175,5 @@ find /teamspace/studios/this_studio -maxdepth 2 -name project.yaml -print
 **A camera move bends a face:** Reduce that scene's `motion.x`, `motion.y`, and `motion.zoom` in `project.yaml`, then rerun `shorts3d render` and `shorts3d assemble`.
 
 **A prompt creates labels:** Regenerate it. AI-rendered text should never be used; captions are added by this repository.
+"# del_anim" 
 "# del_anim" 
