@@ -1,0 +1,129 @@
+project:
+  title: "The Cave That Shouldn't Exist"
+  fps: 30
+  width: 1080
+  height: 1920
+  scene_seconds: 2.0
+  transition_seconds: 0.28
+  seed: 24062026
+
+render:
+  depth_model: "depth-anything/Depth-Anything-V2-Small-hf"
+  depth_blur: 9
+  motion_strength: 1.0
+  particles: true
+  grain: 0.018
+  vignette: 0.22
+  encoder: "h264_nvenc"
+  video_bitrate: "16M"
+
+audio:
+  voice: "en-US-AndrewMultilingualNeural"
+  rate: "+12%"
+  pitch: "+0Hz"
+  narration_gain_db: 2.0
+  ambience_gain_db: -13.0
+  target_lufs: -14
+
+captions:
+  enabled: true
+  font: ""
+  font_size: 76
+  bottom_margin: 310
+  max_width: 900
+  text_color: "#FFFFFF"
+  highlight_color: "#FFD54A"
+  stroke_color: "#080A0F"
+  stroke_width: 8
+
+scenes:
+  - image: "01.png"
+    narration: "This cave grew school-bus-sized crystals."
+    caption: "CRYSTALS BIGGER THAN BUSES"
+    highlight: "BIGGER"
+    motion: {type: dolly_in, x: 0.00, y: -0.04, zoom: 0.10}
+    transition: bloom
+  - image: "02.png"
+    narration: "It hid a thousand feet underground."
+    caption: "1,000 FEET UNDERGROUND"
+    highlight: "UNDERGROUND"
+    motion: {type: descend, x: 0.00, y: 0.10, zoom: 0.07}
+    transition: push_down
+  - image: "03.png"
+    narration: "Miners accidentally opened it beneath Naica, Mexico."
+    caption: "OPENED BY ACCIDENT"
+    highlight: "ACCIDENT"
+    motion: {type: reveal, x: 0.04, y: 0.00, zoom: 0.09}
+    transition: crystal_wipe
+  - image: "04.png"
+    narration: "Transparent pillars crossed the chamber like swords."
+    caption: "A FOREST OF CRYSTAL"
+    highlight: "CRYSTAL"
+    motion: {type: orbit_right, x: 0.09, y: -0.02, zoom: 0.06}
+    transition: flare
+  - image: "05.png"
+    narration: "But this cave can overwhelm your body."
+    caption: "THE CAVE FIGHTS BACK"
+    highlight: "FIGHTS"
+    motion: {type: dolly_in, x: -0.03, y: 0.02, zoom: 0.12}
+    transition: heat_haze
+  - image: "06.png"
+    narration: "It's fifty-eight Celsius, with near-total humidity."
+    caption: "58 C / NEAR 100% HUMIDITY"
+    highlight: "58 C"
+    motion: {type: rise, x: 0.02, y: -0.08, zoom: 0.07}
+    transition: macro
+  - image: "07.png"
+    narration: "That lethal heat is its secret."
+    caption: "HEAT WAS THE SECRET"
+    highlight: "SECRET"
+    motion: {type: dolly_in, x: 0.00, y: 0.00, zoom: 0.14}
+    transition: dissolve
+  - image: "08.png"
+    narration: "Magma warmed mineral-rich water around the chamber."
+    caption: "MAGMA HEATED THE WATER"
+    highlight: "MAGMA"
+    motion: {type: rise, x: -0.04, y: -0.10, zoom: 0.05}
+    transition: liquid
+  - image: "09.png"
+    narration: "Its temperature barely changed for millennia."
+    caption: "PERFECTLY STABLE FOR AGES"
+    highlight: "AGES"
+    motion: {type: drift_left, x: -0.08, y: 0.01, zoom: 0.06}
+    transition: time_blur
+  - image: "10.png"
+    narration: "Calcium sulfate slowly locked into giant crystals."
+    caption: "MOLECULE BY MOLECULE"
+    highlight: "MOLECULE"
+    motion: {type: macro_pull, x: 0.05, y: -0.03, zoom: -0.05}
+    transition: match_cut
+  - image: "11.png"
+    narration: "Some reached eleven meters over countless centuries."
+    caption: "11 METERS LONG"
+    highlight: "11 METERS"
+    motion: {type: tilt_up, x: 0.00, y: -0.11, zoom: 0.08}
+    transition: silhouette
+  - image: "12.png"
+    narration: "Researchers wore cooled suits to survive minutes."
+    caption: "COOLED SUITS TO SURVIVE"
+    highlight: "SURVIVE"
+    motion: {type: orbit_left, x: -0.08, y: 0.00, zoom: 0.08}
+    transition: condensation
+  - image: "13.png"
+    narration: "Mine pumps had kept the chamber dry."
+    caption: "PUMPS HELD BACK THE WATER"
+    highlight: "PUMPS"
+    motion: {type: pull_out, x: 0.02, y: 0.04, zoom: -0.05}
+    transition: flood
+  - image: "14.png"
+    narration: "Then warm water swallowed the crystals again."
+    caption: "THE WATER RETURNED"
+    highlight: "RETURNED"
+    motion: {type: sink, x: 0.00, y: 0.10, zoom: 0.05}
+    transition: submerge
+  - image: "15.png"
+    narration: "Now, those hidden giants may still be growing."
+    caption: "THEY MAY STILL BE GROWING"
+    highlight: "STILL"
+    motion: {type: loop_close, x: 0.00, y: -0.04, zoom: 0.11}
+    transition: none

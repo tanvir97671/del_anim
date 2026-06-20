@@ -1,0 +1,37 @@
+from pathlib import Path
+
+from shorts3d.config import get_timeline, load_config
+import numpy as np
+
+from shorts3d.motion import smoothstep, transition_frame
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_timeline_is_exactly_thirty_seconds() -> None:
+    config = load_config(ROOT / "project.yaml")
+    timeline = get_timeline(config)
+    assert timeline.total_frames == 900
+    assert timeline.duration == 30.0
+    assert (timeline.width, timeline.height) == (1080, 1920)
+
+
+def test_story_has_fifteen_unique_images() -> None:
+    config = load_config(ROOT / "project.yaml")
+    images = [scene["image"] for scene in config["scenes"]]
+    assert len(images) == 15
+    assert len(set(images)) == 15
+
+
+def test_transition_easing_endpoints() -> None:
+    assert smoothstep(0.0) == 0.0
+    assert smoothstep(1.0) == 1.0
+    assert 0.0 < smoothstep(0.25) < smoothstep(0.75) < 1.0
+
+
+def test_dissolve_preserves_transition_endpoints() -> None:
+    black = np.zeros((8, 8, 3), dtype=np.uint8)
+    white = np.full((8, 8, 3), 255, dtype=np.uint8)
+    np.testing.assert_array_equal(transition_frame(black, white, 0.0, "dissolve"), black)
+    np.testing.assert_array_equal(transition_frame(black, white, 1.0, "dissolve"), white)
