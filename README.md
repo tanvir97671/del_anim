@@ -112,7 +112,7 @@ $PYTHON -m pip install --no-cache-dir --force-reinstall "numpy==1.26.4" "opencv-
 $PYTHON -m pip install --no-cache-dir --upgrade -e ".[dev]"
 
 # Install FFmpeg only if `ffmpeg -version` fails.
-ffmpeg -version || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+ffmpeg -version || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
 
 # Verify dependencies, CUDA, NVENC, input assets, and the exact timeline.
 $PYTHON -m shorts3d.cli doctor
@@ -146,6 +146,8 @@ git pull
 PYTHON=/home/zeus/miniconda3/envs/cloudspace/bin/python
 $PYTHON -m pip install --no-cache-dir --force-reinstall "numpy==1.26.4" "opencv-python-headless==4.10.0.84" "transformers==4.49.0"
 $PYTHON -m pip install --no-cache-dir --upgrade -e ".[dev]"
+$PYTHON -m pip install --no-cache-dir "urllib3==2.5.0"
+ffmpeg -version || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
 hash -r
 $PYTHON -m shorts3d.cli doctor
 $PYTHON -m shorts3d.cli all
@@ -162,5 +164,6 @@ $PYTHON -m shorts3d.cli all
 **A camera move bends a face:** Reduce that scene's `motion.x`, `motion.y`, and `motion.zoom` in `project.yaml`, then rerun `shorts3d render` and `shorts3d assemble`.
 
 **A prompt creates labels:** Regenerate it. AI-rendered text should never be used; captions are added by this repository.
+"# del_anim" 
 "# del_anim" 
 "# del_anim" 

@@ -37,8 +37,14 @@ def run_doctor(config: dict) -> None:
     import torch
     import transformers
 
-    require_binary("ffmpeg")
-    require_binary("ffprobe")
+    try:
+        require_binary("ffmpeg")
+        require_binary("ffprobe")
+    except RuntimeError as error:
+        raise RuntimeError(
+            "FFmpeg tools are missing. In Lightning run: "
+            "`sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg`"
+        ) from error
     if sys.version_info < (3, 13) and int(np.__version__.split(".")[0]) >= 2:
         raise RuntimeError(
             "NumPy 2.x is incompatible with Lightning's preinstalled Python 3.12 "

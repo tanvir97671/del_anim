@@ -43,4 +43,5 @@ def test_lightning_dependencies_do_not_select_numpy_two() -> None:
     dependencies = pyproject["project"]["dependencies"]
     assert "numpy==1.26.4; python_version < '3.13'" in dependencies
     assert "opencv-python-headless==4.10.0.84" in dependencies
+    assert "urllib3>=1.26,<=2.5.0" in dependencies
     assert not any(dependency.startswith("scipy") for dependency in dependencies)

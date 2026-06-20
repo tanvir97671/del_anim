@@ -16,6 +16,7 @@ dependencies = [
   "Pillow>=10.4,<12",
   "PyYAML>=6.0,<7",
   "transformers>=4.45,<4.50",
+  "urllib3>=1.26,<=2.5.0",
 ]
 
 [project.optional-dependencies]
